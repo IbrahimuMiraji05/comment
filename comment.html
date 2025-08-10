@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Comment box — 200 word limit</title>
+  <style>
+    :root{
+      --bg: #f7f8fb;
+      --card: #ffffff;
+      --accent: #2563eb;
+      --muted: #6b7280;
+      --danger: #dc2626;
+      --radius: 10px;
+    }
+
+    body{
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,#f0f4ff 0%, var(--bg) 100%);
+      margin: 32px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container{
+      width: 100%;
+      max-width: 720px;
+      background: var(--card);
+      padding: 20px;
+      border-radius: var(--radius);
+      box-shadow: 0 8px 30px rgba(10, 20, 40, 0.06);
+    }
+
+    label{
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #0f172a;
+    }
+
+    textarea{
+      width: 100%;
+      min-height: 140px;
+      resize: vertical;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid #e6e9ef;
+      font-size: 15px;
+      line-height: 1.45;
+      background: #fff;
+      box-sizing: border-box;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+
+    textarea:focus{
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 4px 18px rgba(37,99,235,0.12);
+    }
+
+    .meta{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      gap: 12px;
+    }
+
+    .hint{
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .counter{
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+
+    .counter.limit-reached{
+      color: var(--danger);
+      background: rgba(220,38,38,0.06);
+    }
+
+    .actions{
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    button {
+      border: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: white;
+    }
+
+    button:disabled{
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" role="region" aria-labelledby="commentTitle">
+    <h2 id="commentTitle" style="margin:0 0 12px 0; font-size:18px;">Leave a comment</h2>
+
+    <label for="comment">Your comment (max 200 words)</label>
+    <textarea id="comment" name="comment" placeholder="Write your comment here..." aria-describedby="wordHint wordCounter" rows="6"></textarea>
+
+    <div class="meta">
+      <div class="hint" id="wordHint">Words count against a 200-word limit. Multiple spaces and new lines are treated as separators.</div>
+      <div id="wordCounter" class="counter" aria-live="polite">200 words left</div>
+    </div>
+
+    <div class="actions">
+      <button id="submitBtn" type="button" disabled>Submit</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const textarea = document.getElementById('comment');
+      const counter = document.getElementById('wordCounter');
+      const hint = document.getElementById('wordHint');
+      const submit = document.getElementById('submitBtn');
+      const MAX_WORDS = 200;
+
+     
+      function countWords(text) {
+       
+        const trimmed = text.trim();
+        if (trimmed === '') return 0;
+        return trimmed.split(/\s+/).length;
+      }
+
+      
+      function enforceLimit(text) {
+        const trimmed = text.trim();
+        if (!trimmed) return '';
+        const parts = trimmed.split(/\s+/);
+        if (parts.length <= MAX_WORDS) return text;
+        
+        return parts.slice(0, MAX_WORDS).join(' ');
+      }
+
+      
+      function updateUI() {
+        const value = textarea.value;
+        const words = countWords(value);
+        const remaining = MAX_WORDS - words;
+        counter.textContent = Math.max(0, remaining) + (Math.abs(remaining) === 1 ? ' word left' : ' words left');
+
+        if (remaining <= 0) {
+          counter.classList.add('limit-reached');
+        } else {
+          counter.classList.remove('limit-reached');
+        }
+
+        
+        submit.disabled = (words === 0);
+      }
+
+      
+      textarea.addEventListener('input', function (e) {
+        const beforeCursorPos = textarea.selectionStart;
+        const oldVal = textarea.value;
+
+        
+        const newVal = enforceLimit(oldVal);
+        if (newVal !== oldVal) {
+          textarea.value = newVal;
+        
+          textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+        }
+
+        updateUI();
+      });
+
+    
+      textarea.addEventListener('paste', function (e) {
+        e.preventDefault();
+        const pasteText = (e.clipboardData || window.clipboardData).getData('text');
+        const current = textarea.value;
+        const currentWords = current.trim() ? current.trim().split(/\s+/) : [];
+        const pasteWords = pasteText.trim() ? pasteText.trim().split(/\s+/) : [];
+        const spaceBefore = current && /\S$/.test(current) ? ' ' : '';
+        const allowed = Math.max(0, MAX_WORDS - currentWords.length);
+        const wordsToInsert = pasteWords.slice(0, allowed);
+        const insertion = wordsToInsert.length ? spaceBefore + wordsToInsert.join(' ') : '';
+    
+        textarea.value = (current + insertion).trimStart();
+        updateUI();
+      });
+
+      
+      updateUI();
+
+    
+      submit.addEventListener('click', function () {
+        alert('Submitted comment:\n\n' + textarea.value.trim());
+      });
+    })();
+  </script>
+</body>
+</html>
